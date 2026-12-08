@@ -750,7 +750,9 @@ test("segmented sitemaps contain only substantive canonical public pages", async
   assert.match(profiles, /<image:loc>https:\/\/media\.example\.test\/profile-avatar\.jpg<\/image:loc>/);
   assert.doesNotMatch(profiles, /raw\.example\.test/, "unverified profile URLs stay out of image sitemaps");
 
-  const pages = sitemapXmlFor("/sitemaps/pages.xml", { database: db });
+  // These December venue fixtures must still be upcoming for the pages sitemap.
+  const pagesNow = Date.parse("2026-12-01T12:00:00Z");
+  const pages = sitemapXmlFor("/sitemaps/pages.xml", { database: db, now: pagesNow });
   for (const path of ["/", "/discover", "/artists", "/events", "/venues", "/concerts", "/about", "/contact", "/community-guidelines", "/ratings-methodology", "/privacy", "/terms", "/support", "/account-deletion"]) {
     assert.match(pages, new RegExp(`<loc>https://www\\.example\\.com${path.replace("/", "\\/")}`));
   }
@@ -767,10 +769,10 @@ test("segmented sitemaps contain only substantive canonical public pages", async
       JSON.stringify([{ name: "NME", url: "https://www.nme.com/a" }, { name: "Stereogum", url: "https://www.stereogum.com/a" }]), `news_story-${index}`, index + 1, index + 1);
   }
   db.prepare("UPDATE posts SET removed=1 WHERE id='news_story-0'").run();
-  assert.doesNotMatch(sitemapXmlFor("/sitemaps/pages.xml", { database: db }), /<loc>https:\/\/www\.example\.com\/news<\/loc>/,
+  assert.doesNotMatch(sitemapXmlFor("/sitemaps/pages.xml", { database: db, now: pagesNow }), /<loc>https:\/\/www\.example\.com\/news<\/loc>/,
     "a removed story post cannot make the page indexable");
   db.prepare("UPDATE posts SET removed=0 WHERE id='news_story-0'").run();
-  assert.match(sitemapXmlFor("/sitemaps/pages.xml", { database: db }), /<loc>https:\/\/www\.example\.com\/news<\/loc>/,
+  assert.match(sitemapXmlFor("/sitemaps/pages.xml", { database: db, now: pagesNow }), /<loc>https:\/\/www\.example\.com\/news<\/loc>/,
     "news joins the sitemap once the page is indexable");
   const events = sitemapXmlFor("/sitemaps/events.xml", { database: db, now: 1_725_000_000_000 });
   assert.match(events, /\/event\/td_sitemap_public/);
