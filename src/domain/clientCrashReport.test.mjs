@@ -189,3 +189,27 @@ test("the diagnostic message is redacted before it can leave the device", () => 
   assert.equal(clientCrashDiagnostic(error).message, `Unexpected token 'h', "<text>" is not valid JSON at https://api.example/x`);
   assert.equal(clientCrashDiagnostic({ name: "Error", message: "" }).message, undefined);
 });
+
+
+test("runtime parser reports without a stack use only validated first-party event coordinates", () => {
+  const error = { name: "SyntaxError", message: "Unexpected end of input", stack: "SyntaxError: Unexpected end of input" };
+  const filename = origin + "/_expo/static/js/web/" + asset;
+  const runtimeEvent = { filename, lineno: 1, colno: 42 };
+  assert.equal(clientCrashDiagnostic(error, { origin }).location, undefined);
+  assert.deepEqual(clientCrashDiagnostic(error, { origin, runtimeEvent }).location, { asset, line: 1, column: 42 });
+  assert.deepEqual(clientCrashDiagnostic(error, { origin, runtimeEvent: { ...runtimeEvent, filename: origin + "/mshpit-web-boot-v1.js" } }).location, {
+    asset: "mshpit-web-boot-v1.js", line: 1, column: 42,
+  });
+  const stack = "    at primary (" + filename + ":3:7)";
+  assert.deepEqual(clientCrashDiagnostic({ ...error, stack }, { origin, runtimeEvent }).location, { asset, line: 3, column: 7 });
+  for (const bad of [
+    "https://other.example/_expo/static/js/web/" + asset, filename + "?secret=1", filename + "#private",
+    origin + "/private/" + asset, "chrome-extension://example/" + asset, filename + ".map",
+    "/_expo/static/js/web/" + asset, origin + "/_expo/static/js/web/nested/" + asset,
+  ]) {
+    assert.equal(clientCrashDiagnostic(error, { origin, runtimeEvent: { ...runtimeEvent, filename: bad } }).location, undefined);
+  }
+  assert.equal(clientCrashDiagnostic(error, { origin, runtimeEvent: { ...runtimeEvent, colno: 0 } }).location, undefined);
+  assert.equal(clientCrashDiagnostic(error, { runtimeEvent }).location, undefined);
+  assert.equal(clientCrashDiagnostic(null, { origin, runtimeEvent }).location, undefined);
+});

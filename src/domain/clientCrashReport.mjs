@@ -123,6 +123,23 @@ export function clientCrashRequestId(value) {
   return typeof value === "string" && REQUEST_ID_RE.test(value) ? value : null;
 }
 
+// A parser error may carry a message but no usable stack frame. Only
+// accept a first-party emitted asset and bounded coordinates from ErrorEvent.
+function runtimeEventLocation(event, origin) {
+  try {
+    if (typeof event?.filename !== "string" || !event.filename) return null;
+    const url = new URL(event.filename);
+    if (url.origin !== origin || url.username || url.password || url.search || url.hash) return null;
+    const prefix = "/_expo/static/js/web/";
+    const rootAsset = url.pathname.slice(1);
+    const asset = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length)
+      : CLIENT_BOOT_ASSET_RE.test(rootAsset) ? rootAsset : null;
+    return normalizeClientCrashLocation({ asset, line: event.lineno, column: event.colno });
+  } catch {
+    return null;
+  }
+}
+
 function errorField(error, field) {
   try { const value = error?.[field]; return typeof value === "string" ? value : ""; }
   catch { return ""; }
@@ -131,7 +148,7 @@ function errorField(error, field) {
 // Inspect locally. The raw stack, function names and URLs never leave the
 // device; the message leaves only after redaction (errorRedaction.mjs).
 // React markers are a finite catalogue, never arbitrary numbers from a message.
-export function clientCrashDiagnostic(error, { origin } = {}) {
+export function clientCrashDiagnostic(error, { origin, runtimeEvent } = {}) {
   if (error == null) return {};
   const name = errorField(error, "name");
   const errorType = Object.hasOwn(ERROR_DIAGNOSES, name) ? name : "Unknown";
@@ -174,7 +191,8 @@ export function clientCrashDiagnostic(error, { origin } = {}) {
       return { ...diagnostic, location };
     } catch { /* Malformed or non-first-party frames are not diagnostic locations. */ }
   }
-  return runtimeLocation ? { ...diagnostic, location: runtimeLocation } : diagnostic;
+  const location = runtimeLocation || runtimeEventLocation(runtimeEvent, origin);
+  return location ? { ...diagnostic, location } : diagnostic;
 }
 
 export const CLIENT_CRASH_KINDS = Object.freeze(Object.keys(CRASH_CODES));
