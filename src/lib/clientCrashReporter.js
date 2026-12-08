@@ -25,9 +25,9 @@ export function configureClientCrashSurface(screen) {
 // This is deliberately not the ordinary authenticated API client. Crash
 // telemetry must not wait on account hydration, create a toast, send cookies,
 // or recursively diagnose its own failure.
-export async function reportClientCrash({ kind, error, surface = currentSurface(), platform = Platform.OS } = {}) {
+export async function reportClientCrash({ kind, error, runtimeEvent, surface = currentSurface(), platform = Platform.OS } = {}) {
   const origin = platform === "web" && typeof window !== "undefined" ? window.location?.origin : undefined;
-  const report = normalizeClientCrashReport({ kind, surface, platform, ...clientCrashDiagnostic(error, { origin }) });
+  const report = normalizeClientCrashReport({ kind, surface, platform, ...clientCrashDiagnostic(error, { origin, runtimeEvent: kind === "runtime" ? runtimeEvent : undefined }) });
   if (!report) return false;
   if (typeof __DEV__ !== "undefined" && __DEV__) return false;
 
