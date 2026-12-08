@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import { captureAppError } from "../lib/diagnostics";
 import { reportClientCrash } from "../lib/clientCrashReporter";
 
-function safelyCapture(error, { code, context, kind, source }) {
+function safelyCapture(error, { code, context, kind, source, runtimeEvent }) {
   if (error?.name === "AbortError") return;
   try {
     captureAppError(error instanceof Error ? error : new Error(context), {
@@ -12,7 +12,7 @@ function safelyCapture(error, { code, context, kind, source }) {
       source,
       toast: false,
     });
-    void reportClientCrash({ kind, error });
+    void reportClientCrash({ kind, error, runtimeEvent });
   } catch {
     // A monitor must never become a second crash.
   }
@@ -37,6 +37,7 @@ export default function RuntimeErrorMonitor() {
         context: "Running the current screen",
         kind: "runtime",
         source: "window-error",
+        runtimeEvent: event,
       });
     };
     const onUnhandledRejection = (event) => {
