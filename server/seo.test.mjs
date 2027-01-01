@@ -308,7 +308,8 @@ test("crawlable HTML contains semantic content and keeps the interactive bundle"
   assert.doesNotMatch(html, /You need to enable JavaScript/);
 });
 
-test("events, durable venues, historical concerts, and directories form one crawlable graph", () => {
+test("events, durable venues, historical concerts, and directories form one crawlable graph", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-01T12:00:00.000Z") });
   const member = addUser("u_seo_event_fan", "seoeventfan");
   const artist = "SEO Global Tour Artist";
   db.prepare(`INSERT OR REPLACE INTO artists
